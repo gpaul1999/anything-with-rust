@@ -1,0 +1,7 @@
+# Danh sách ví thật, kết quả scan và cache không được commit
+/wallets*.csv
+!/wallets.example.csv
+/out/
+/.wallet-sweep-cache/
+*.key
+*.keys

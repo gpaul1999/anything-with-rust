@@ -1,0 +1,17 @@
+[package]
+name = "wallet-sweep"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+alloy-primitives = { version = "1.8", features = ["serde"] }
+alloy-sol-types = "1.8"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+futures = "0.3"
+reqwest = { version = "0.13", features = ["json", "query"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+toml = "1"

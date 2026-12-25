@@ -1,0 +1,144 @@
+# Cấu hình chain cho `wallet-sweep scan`.
+#
+# RPC công khai miễn phí hay giới hạn số request và độ rộng `eth_getLogs`. Nếu chain nào chậm
+# hoặc lỗi, thêm URL riêng (Alchemy / Infura / QuickNode… gói free là đủ) lên ĐẦU `rpc_urls`.
+# URL đầu tiên được dùng trước; URL nào không gọi được thì chuyển sang URL kế.
+#
+# discovery:
+#   "blockscout" — hỏi API Blockscout danh sách token của ví (nhanh, không cần key).
+#   "logs"       — tự quét event Transfer gửi tới ví từ `logs_start_block` (chậm, có cache để chạy tiếp).
+#   "none"       — chỉ kiểm tra native coin.
+
+# Dòng có net_usd (USD thực nhận trừ phí gas) dưới mức này bị đánh DUST. 0 = còn lời là giữ.
+min_usd = 0.0
+cache_dir = ".wallet-sweep-cache"
+
+[pricing]
+defillama_url = "https://coins.llama.fi"
+requests_per_second = 2
+
+[quote]
+lifi_url = "https://li.quest/v1"
+# Không có LIFI_API_KEY thì để thấp; gặp 429 app tự chờ rồi thử lại.
+requests_per_minute = 20
+slippage = 0.03
+
+[[chains]]
+name = "ethereum"
+chain_id = 1
+native_symbol = "ETH"
+native_price_id = "coingecko:ethereum"
+defillama_chain = "ethereum"
+rpc_urls = ["https://ethereum-rpc.publicnode.com", "https://eth.llamarpc.com"]
+discovery = "blockscout"
+blockscout_url = "https://eth.blockscout.com"
+logs_max_chunk = 50000
+
+[[chains]]
+name = "arbitrum"
+chain_id = 42161
+native_symbol = "ETH"
+native_price_id = "coingecko:ethereum"
+defillama_chain = "arbitrum"
+rpc_urls = ["https://arb1.arbitrum.io/rpc", "https://arbitrum-one-rpc.publicnode.com"]
+discovery = "blockscout"
+blockscout_url = "https://arbitrum.blockscout.com"
+# Gas units trên Arbitrum gồm cả phần phí gửi dữ liệu lên L1 → cao hơn Ethereum.
+transfer_gas_native = 40000
+transfer_gas_erc20 = 120000
+
+[[chains]]
+name = "optimism"
+chain_id = 10
+native_symbol = "ETH"
+native_price_id = "coingecko:ethereum"
+defillama_chain = "optimism"
+rpc_urls = ["https://mainnet.optimism.io", "https://optimism-rpc.publicnode.com"]
+discovery = "blockscout"
+blockscout_url = "https://optimism.blockscout.com"
+
+[[chains]]
+name = "base"
+chain_id = 8453
+native_symbol = "ETH"
+native_price_id = "coingecko:ethereum"
+defillama_chain = "base"
+rpc_urls = ["https://mainnet.base.org", "https://base-rpc.publicnode.com"]
+discovery = "blockscout"
+blockscout_url = "https://base.blockscout.com"
+
+[[chains]]
+name = "zksync"
+chain_id = 324
+native_symbol = "ETH"
+native_price_id = "coingecko:ethereum"
+defillama_chain = "era"
+rpc_urls = ["https://mainnet.era.zksync.io"]
+discovery = "blockscout"
+blockscout_url = "https://zksync.blockscout.com"
+# zkSync Era dùng địa chỉ Multicall3 khác các chain còn lại.
+multicall = "0xF9cda624FBC7e059355ce98a31693d299FACd963"
+# Gas units trên zkSync cao hơn nhiều (giá gas thấp tương ứng) — ước lượng.
+transfer_gas_native = 300000
+transfer_gas_erc20 = 500000
+
+[[chains]]
+name = "linea"
+chain_id = 59144
+native_symbol = "ETH"
+native_price_id = "coingecko:ethereum"
+defillama_chain = "linea"
+rpc_urls = ["https://rpc.linea.build", "https://linea-rpc.publicnode.com"]
+discovery = "logs"
+logs_max_chunk = 50000
+
+[[chains]]
+name = "scroll"
+chain_id = 534352
+native_symbol = "ETH"
+native_price_id = "coingecko:ethereum"
+defillama_chain = "scroll"
+rpc_urls = ["https://rpc.scroll.io", "https://scroll-rpc.publicnode.com"]
+discovery = "blockscout"
+blockscout_url = "https://scroll.blockscout.com"
+
+[[chains]]
+name = "blast"
+chain_id = 81457
+native_symbol = "ETH"
+native_price_id = "coingecko:ethereum"
+defillama_chain = "blast"
+rpc_urls = ["https://rpc.blast.io", "https://blast-rpc.publicnode.com"]
+discovery = "logs"
+logs_max_chunk = 50000
+
+[[chains]]
+name = "polygon"
+chain_id = 137
+native_symbol = "POL"
+native_price_id = "coingecko:polygon-ecosystem-token"
+defillama_chain = "polygon"
+rpc_urls = ["https://polygon-bor-rpc.publicnode.com", "https://polygon-rpc.com"]
+discovery = "blockscout"
+blockscout_url = "https://polygon.blockscout.com"
+
+[[chains]]
+name = "bsc"
+chain_id = 56
+native_symbol = "BNB"
+native_price_id = "coingecko:binancecoin"
+defillama_chain = "bsc"
+rpc_urls = ["https://bsc-rpc.publicnode.com", "https://bsc-dataseed.bnbchain.org"]
+# Không có Blockscout chính thức cho BSC → quét log. Rất nhiều block: nên dùng RPC riêng.
+discovery = "logs"
+logs_max_chunk = 50000
+
+[[chains]]
+name = "avalanche"
+chain_id = 43114
+native_symbol = "AVAX"
+native_price_id = "coingecko:avalanche-2"
+defillama_chain = "avax"
+rpc_urls = ["https://avalanche-c-chain-rpc.publicnode.com", "https://api.avax.network/ext/bc/C/rpc"]
+discovery = "logs"
+logs_max_chunk = 50000

@@ -15,3 +15,4 @@ cargo test --workspace    # test tất cả
 | App | Mô tả |
 |-----|-------|
 | `hello` | App mẫu |
+| [`wallet-sweep`](apps/wallet-sweep) | Quét số dư nhiều ví EVM trên 11 chain, xét token nào có giá trị thật và bán được, xuất CSV/JSON |
