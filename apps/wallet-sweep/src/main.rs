@@ -2,11 +2,14 @@ mod assess;
 mod config;
 mod discovery;
 mod http;
+mod keys;
 mod pricing;
 mod quote;
 mod report;
 mod rpc;
 mod scan;
+mod sweep;
+mod tx;
 mod wallets;
 
 use anyhow::{Context, Result, bail};
@@ -24,6 +27,32 @@ struct Cli {
 enum Cmd {
     /// Quét số dư và xuất report (chỉ cần địa chỉ ví, không cần private key).
     Scan(ScanArgs),
+    /// Gom các dòng OK trong report.json về 1 ví đích. Mặc định chỉ chạy thử.
+    Sweep(SweepArgs),
+}
+
+#[derive(Parser)]
+struct SweepArgs {
+    /// Ví đích nhận toàn bộ token và native.
+    #[arg(long)]
+    to: alloy_primitives::Address,
+    /// report.json do lệnh `scan` tạo.
+    #[arg(long, default_value = "out/report.json")]
+    report: PathBuf,
+    #[arg(long, default_value = "chains.toml")]
+    chains: PathBuf,
+    /// Thư mục ghi sweep-plan.csv / sweep-log.csv.
+    #[arg(long, default_value = "out")]
+    out: PathBuf,
+    /// Chỉ gom trên các chain này, vd. `--only base,arbitrum`.
+    #[arg(long, value_delimiter = ',')]
+    only: Vec<String>,
+    /// Gửi giao dịch thật (cần --keys). Không có cờ này thì chỉ chạy thử.
+    #[arg(long, requires = "keys")]
+    execute: bool,
+    /// File private key, mỗi dòng `private_key` hoặc `address,private_key`. Chỉ đọc khi có --execute.
+    #[arg(long)]
+    keys: Option<PathBuf>,
 }
 
 #[derive(Parser)]
@@ -54,6 +83,7 @@ struct ScanArgs {
 async fn main() -> Result<()> {
     match Cli::parse().cmd {
         Cmd::Scan(args) => run_scan(args).await,
+        Cmd::Sweep(args) => run_sweep(args).await,
     }
 }
 
@@ -138,6 +168,116 @@ async fn run_scan(args: ScanArgs) -> Result<()> {
     report::write(&args.out, &rows, &errors)?;
     report::print_summary(&rows, &errors, &args.out);
     if errors.iter().any(|e| e.fatal) {
+        std::process::exit(1);
+    }
+    Ok(())
+}
+
+async fn run_sweep(args: SweepArgs) -> Result<()> {
+    if args.to.is_zero() {
+        bail!("--to không được là địa chỉ 0x000…0");
+    }
+    let cfg = config::load(&args.chains)?;
+    let rows = sweep::report_rows(&args.report)?;
+    let selected = sweep::select(&rows, args.to, &args.only)?;
+    if selected.is_empty() {
+        println!("Không có dòng OK nào cần gom.");
+        return Ok(());
+    }
+    for name in selected.keys() {
+        sweep::find_chain(&cfg, name)?;
+    }
+    // Đọc key trước khi gọi mạng, để file key sai thì dừng ngay.
+    let keys = match (&args.keys, args.execute) {
+        (Some(path), true) => {
+            let text = std::fs::read_to_string(path)
+                .with_context(|| format!("không đọc được {}", path.display()))?;
+            Some(keys::parse(&text)?)
+        }
+        _ => None,
+    };
+
+    let client = http::client()?;
+    let mut plans = Vec::new();
+    let mut failed_chains = Vec::new();
+    // Theo thứ tự chain trong chains.toml.
+    for chain in &cfg.chains {
+        let Some(wallets) = selected.get(&chain.name) else {
+            continue;
+        };
+        match sweep::plan_chain(&client, chain, wallets, args.to).await {
+            Ok(p) => plans.push(p),
+            Err(e) => {
+                eprintln!("⚠ chain {} không lập được kế hoạch: {e:#}", chain.name);
+                failed_chains.push(chain.name.clone());
+            }
+        }
+    }
+
+    std::fs::create_dir_all(&args.out)?;
+    let plan_path = args.out.join("sweep-plan.csv");
+    sweep::write_plan(&plan_path, &plans)?;
+    sweep::print_plan(&plans, args.to);
+    println!("Chi tiết: {}", plan_path.display());
+
+    let Some(keys) = keys else {
+        println!(
+            "\nĐây là chạy thử, chưa gửi giao dịch nào. Gửi thật: thêm --execute --keys <file>."
+        );
+        if !failed_chains.is_empty() {
+            std::process::exit(1);
+        }
+        return Ok(());
+    };
+
+    let total: usize = plans
+        .iter()
+        .map(|p| p.actions.iter().filter(|a| a.skip.is_none()).count())
+        .sum();
+    if total == 0 {
+        println!("Không có giao dịch nào để gửi.");
+        return Ok(());
+    }
+    let missing: std::collections::BTreeSet<_> = plans
+        .iter()
+        .flat_map(|p| &p.actions)
+        .filter(|a| a.skip.is_none() && !keys.contains_key(&a.wallet))
+        .map(|a| a.wallet)
+        .collect();
+    if !missing.is_empty() {
+        println!(
+            "⚠ thiếu key cho {} ví — giao dịch của các ví đó sẽ bị bỏ qua",
+            missing.len()
+        );
+    }
+    println!(
+        "\nSẽ GỬI THẬT {total} giao dịch về {}. Gõ `yes` để tiếp tục:",
+        args.to
+    );
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    if answer.trim() != "yes" {
+        println!("Đã huỷ, không gửi gì.");
+        return Ok(());
+    }
+
+    let log_path = args.out.join("sweep-log.csv");
+    let mut txlog = sweep::TxLog::open(&log_path)?;
+    let mut stats = sweep::ExecStats::default();
+    for plan in &plans {
+        let s = sweep::execute_chain(plan, &keys, args.to, &mut txlog).await?;
+        stats.ok += s.ok;
+        stats.failed += s.failed;
+        stats.skipped += s.skipped;
+    }
+    println!(
+        "\nXong: {} thành công, {} lỗi, {} bỏ qua. Nhật ký: {}",
+        stats.ok,
+        stats.failed,
+        stats.skipped,
+        log_path.display()
+    );
+    if stats.failed > 0 || !failed_chains.is_empty() {
         std::process::exit(1);
     }
     Ok(())

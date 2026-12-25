@@ -146,9 +146,13 @@ impl Rpc {
                 message: err.message,
             });
         }
-        resp.result.ok_or_else(|| {
-            RpcError::Transport(anyhow!("thiếu result: {}", http::truncate(&text, 200)))
-        })
+        match resp.result {
+            Some(v) => Ok(v),
+            // `"result": null` là câu trả lời hợp lệ cho kiểu `Option<_>` (vd. receipt chưa có).
+            None => serde_json::from_value(Value::Null).map_err(|_| {
+                RpcError::Transport(anyhow!("thiếu result: {}", http::truncate(&text, 200)))
+            }),
+        }
     }
 
     pub async fn block_number(&self) -> Result<u64, RpcError> {
@@ -171,6 +175,68 @@ impl Rpc {
             tx["from"] = json!(from);
         }
         self.call("eth_call", json!([tx, "latest"])).await
+    }
+
+    pub async fn chain_id(&self) -> Result<u64, RpcError> {
+        let n: U256 = self.call("eth_chainId", json!([])).await?;
+        u64::try_from(n).map_err(|_| RpcError::Transport(anyhow!("eth_chainId vô lý: {n}")))
+    }
+
+    /// Nonce kế tiếp của ví, tính cả giao dịch đang chờ.
+    pub async fn nonce(&self, addr: Address) -> Result<u64, RpcError> {
+        let n: U256 = self
+            .call("eth_getTransactionCount", json!([addr, "pending"]))
+            .await?;
+        u64::try_from(n).map_err(|_| RpcError::Transport(anyhow!("nonce vô lý: {n}")))
+    }
+
+    pub async fn native_balance(&self, addr: Address) -> Result<U256, RpcError> {
+        self.call("eth_getBalance", json!([addr, "latest"])).await
+    }
+
+    /// `baseFeePerGas` của block mới nhất (`None` nếu chain không có EIP-1559).
+    pub async fn base_fee(&self) -> Result<Option<U256>, RpcError> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Block {
+            base_fee_per_gas: Option<U256>,
+        }
+        let b: Block = self
+            .call("eth_getBlockByNumber", json!(["latest", false]))
+            .await?;
+        Ok(b.base_fee_per_gas)
+    }
+
+    pub async fn max_priority_fee(&self) -> Result<U256, RpcError> {
+        self.call("eth_maxPriorityFeePerGas", json!([])).await
+    }
+
+    pub async fn estimate_gas(
+        &self,
+        from: Address,
+        to: Address,
+        value: U256,
+        data: Vec<u8>,
+    ) -> Result<u64, RpcError> {
+        let tx = json!({ "from": from, "to": to, "value": value, "data": Bytes::from(data) });
+        let n: U256 = self.call("eth_estimateGas", json!([tx])).await?;
+        u64::try_from(n).map_err(|_| RpcError::Transport(anyhow!("estimateGas vô lý: {n}")))
+    }
+
+    pub async fn send_raw(&self, raw: &Bytes) -> Result<B256, RpcError> {
+        self.call("eth_sendRawTransaction", json!([raw])).await
+    }
+
+    /// `None` = chưa có receipt (giao dịch còn chờ); `Some(true)` = thành công.
+    pub async fn receipt_status(&self, hash: B256) -> Result<Option<bool>, RpcError> {
+        #[derive(Deserialize)]
+        struct Receipt {
+            status: Option<U256>,
+        }
+        let r: Option<Receipt> = self
+            .call("eth_getTransactionReceipt", json!([hash]))
+            .await?;
+        Ok(r.map(|r| r.status == Some(U256::from(1))))
     }
 
     pub async fn get_logs(&self, from: u64, to: u64, topics: Value) -> Result<Vec<Log>, RpcError> {

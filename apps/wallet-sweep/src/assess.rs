@@ -1,9 +1,9 @@
 //! Quyết định status của 1 dòng (ví, chain, tài sản) từ các dữ kiện đã thu thập.
 //! Không gọi mạng — mọi dữ kiện được truyền vào.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, PartialOrd, Ord)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum Status {
     /// Có giá trị thật, chuyển/bán được, còn lời sau phí gas.

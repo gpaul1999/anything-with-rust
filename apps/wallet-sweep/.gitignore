@@ -5,3 +5,4 @@
 /.wallet-sweep-cache/
 *.key
 *.keys
+/keys*.csv

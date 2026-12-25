@@ -106,6 +106,10 @@ pub struct Chain {
     pub transfer_gas_native: u64,
     #[serde(default = "default_gas_erc20")]
     pub transfer_gas_erc20: u64,
+    /// Khi gom native, chừa lại thêm lượng này (wei) ngoài phí gas. Dùng cho chain tính phí dữ liệu
+    /// L1 riêng ngoài gas (Optimism, Base, Blast, Scroll) — thiếu thì giao dịch bị từ chối vì không đủ tiền.
+    #[serde(default)]
+    pub native_keep_wei: u64,
 }
 
 pub fn load(path: &Path) -> Result<Config> {

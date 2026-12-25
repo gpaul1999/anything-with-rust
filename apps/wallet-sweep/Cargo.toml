@@ -4,7 +4,11 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+alloy-consensus = "2.9"
+alloy-eips = "2.9"
 alloy-primitives = { version = "1.8", features = ["serde"] }
+alloy-signer = "2.9"
+alloy-signer-local = "2.9"
 alloy-sol-types = "1.8"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }

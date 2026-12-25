@@ -56,6 +56,8 @@ defillama_chain = "optimism"
 rpc_urls = ["https://mainnet.optimism.io", "https://optimism-rpc.publicnode.com"]
 discovery = "blockscout"
 blockscout_url = "https://optimism.blockscout.com"
+# Phí dữ liệu L1 tính riêng ngoài gas → khi gom native chừa thêm 0.00002 ETH.
+native_keep_wei = 20000000000000
 
 [[chains]]
 name = "base"
@@ -66,6 +68,8 @@ defillama_chain = "base"
 rpc_urls = ["https://mainnet.base.org", "https://base-rpc.publicnode.com"]
 discovery = "blockscout"
 blockscout_url = "https://base.blockscout.com"
+# Phí dữ liệu L1 tính riêng ngoài gas → khi gom native chừa thêm 0.00002 ETH.
+native_keep_wei = 20000000000000
 
 [[chains]]
 name = "zksync"
@@ -101,6 +105,8 @@ defillama_chain = "scroll"
 rpc_urls = ["https://rpc.scroll.io", "https://scroll-rpc.publicnode.com"]
 discovery = "blockscout"
 blockscout_url = "https://scroll.blockscout.com"
+# Phí dữ liệu L1 tính riêng ngoài gas → khi gom native chừa thêm 0.00002 ETH.
+native_keep_wei = 20000000000000
 
 [[chains]]
 name = "blast"
@@ -111,6 +117,8 @@ defillama_chain = "blast"
 rpc_urls = ["https://rpc.blast.io", "https://blast-rpc.publicnode.com"]
 discovery = "logs"
 logs_max_chunk = 50000
+# Phí dữ liệu L1 tính riêng ngoài gas → khi gom native chừa thêm 0.00002 ETH.
+native_keep_wei = 20000000000000
 
 [[chains]]
 name = "polygon"

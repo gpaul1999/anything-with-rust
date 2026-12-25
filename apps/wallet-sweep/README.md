@@ -63,6 +63,49 @@ Các cột USD:
 - `gas_usd`: phí gas ước tính cho 1 lần chuyển.
 - `net_usd`: lấy `quote_usd` (không có thì `value_usd`) trừ `gas_usd`.
 
+## Gom tiền: `sweep`
+
+Lấy các dòng `OK` trong `out/report.json` và chuyển **thẳng** toàn bộ về 1 ví đích (chưa bán, chưa
+bridge, chưa tự nạp gas). **Mặc định chỉ chạy thử.**
+
+```bash
+cargo run --release -- sweep --to 0xVÍ_ĐÍCH
+```
+
+Chạy thử không cần private key và không gửi gì:
+- Đọc lại số dư hiện tại trên chain (report có thể đã cũ).
+- Chạy thử từng giao dịch bằng `eth_estimateGas` để lấy gas limit.
+- In tóm tắt và ghi `out/sweep-plan.csv`: mỗi dòng là `SEND` hoặc `SKIP` kèm lý do.
+
+Lý do bị `SKIP` thường gặp:
+- `cần nạp gas`: ví có token nhưng không đủ native để trả phí.
+- `số dư hiện tại là 0`: tiền đã được chuyển đi sau lúc scan.
+- `chạy thử bị lỗi`: giao dịch sẽ thất bại nếu gửi.
+
+Gửi thật:
+
+```bash
+cargo run --release -- sweep --to 0xVÍ_ĐÍCH --execute --keys keys.csv
+```
+
+- `keys.csv`: mỗi dòng `private_key` hoặc `address,private_key`. Địa chỉ được tính lại từ key; nếu ghi
+  địa chỉ mà không khớp thì app dừng. Key không bao giờ được in ra hay ghi vào file nào.
+  `.gitignore` đã chặn `keys*.csv`, `*.key`, `*.keys`.
+- App in kế hoạch rồi **hỏi xác nhận: gõ `yes`** mới gửi. Kiểm tra kỹ địa chỉ `--to`, vì giao dịch
+  đã gửi thì không lấy lại được.
+- Ví không có key trong file: các giao dịch của ví đó bị bỏ qua.
+- Mỗi ví: chuyển token trước, chuyển native sau cùng (native trả phí cho các giao dịch token).
+  Lượng native gửi = số dư − phí tối đa − `native_keep_wei`. Phần dư rất nhỏ sẽ còn lại trong ví,
+  vì phí thực trả thường thấp hơn phí tối đa.
+- Gửi lần lượt từng giao dịch và chờ receipt (tối đa 180 giây). Một giao dịch lỗi hoặc treo thì
+  dừng các giao dịch còn lại **của ví đó** và chuyển sang ví khác.
+- Mỗi giao dịch được ghi ngay vào `out/sweep-log.csv` (ghi nối, không đè lần trước):
+  tx hash, `OK` / `FAILED` / `SKIPPED`, lý do.
+- Phí tối đa mỗi gas = 2 × base fee + tip.
+
+Chưa làm (chờ quyết định): tự nạp gas cho ví thiếu, bán token sang một loại tiền chung,
+bridge về 1 chain.
+
 ## Cấu hình `chains.toml`
 
 RPC công khai miễn phí hay giới hạn số request và độ rộng của `eth_getLogs`. Chain nào chậm hoặc lỗi
@@ -76,4 +119,5 @@ Blast) chưa cộng phần phí dữ liệu L1, phần này thường dưới 1 
 
 - Chỉ có token ERC-20 và native coin. Chưa có NFT, vị thế staking/LP, chain không phải EVM.
 - Token không phát event `Transfer` khi được cộng số dư (hiếm) sẽ không được tìm thấy.
-- Chưa có lệnh gom tiền (`sweep`): sẽ làm sau khi xem kết quả scan.
+- `sweep` mới chuyển thẳng; chưa tự nạp gas, chưa bán hay bridge.
+- Giao dịch gửi dạng EIP-1559 (type 2). Chain nào không nhận type 2 thì `sweep` báo lỗi khi gửi.

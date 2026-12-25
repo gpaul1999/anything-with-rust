@@ -3,12 +3,12 @@
 
 use crate::assess::Status;
 use anyhow::{Context, Result};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
 
 /// 1 dòng = 1 tài sản có số dư > 0 của 1 ví trên 1 chain.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Row {
     pub wallet: String,
     pub label: String,
